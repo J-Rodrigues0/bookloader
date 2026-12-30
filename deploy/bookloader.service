@@ -1,0 +1,20 @@
+[Unit]
+Description=Book search page
+Wants=network-online.target
+After=network-online.target
+# No start limit, so a crashing release cannot block the rollback's restart.
+StartLimitIntervalSec=0
+
+[Service]
+ExecStart=/usr/bin/python3 -B /srv/bookloader/current/app.py
+Environment=HOST=0.0.0.0 PORT=8081
+Restart=on-failure
+RestartSec=2
+# A temporary user with no write access to the system or to the releases.
+DynamicUser=yes
+# The Gutenberg book list lives in /var/lib/bookloader, which survives new versions.
+StateDirectory=bookloader
+ProtectHome=yes
+
+[Install]
+WantedBy=multi-user.target

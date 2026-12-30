@@ -1,0 +1,15 @@
+[Unit]
+Description=Deploy bookloader when main changes on GitHub
+Wants=network-online.target
+After=network-online.target
+StartLimitIntervalSec=0
+
+[Service]
+User=bookloader-deploy
+EnvironmentFile=-/etc/default/bookloader
+ExecStart=/usr/local/bin/bookloader-watch
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
