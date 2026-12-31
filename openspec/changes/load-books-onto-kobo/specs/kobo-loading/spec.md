@@ -13,6 +13,10 @@ The page SHALL offer to connect a Kobo only when the browser lets the page write
 - **WHEN** the user opens the page in Chrome on a computer at an HTTPS address
 - **THEN** the page shows a "Connect Kobo" button
 
+#### Scenario: Brave with the setting off
+- **WHEN** the user opens the page in Brave on a computer at an HTTPS address, and Brave's setting for access to files is off
+- **THEN** the page shows which Brave setting to turn on, instead of the "Connect Kobo" button
+
 #### Scenario: Browser or address without support
 - **WHEN** the user opens the page in Firefox, or at a plain HTTP address of another device
 - **THEN** the page shows no Kobo controls, and the download buttons work as before

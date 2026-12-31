@@ -2,7 +2,7 @@
 
 ## 1. Check the two unknowns first
 
-- [ ] 1.1 With João's Kobo and laptop: note where the system opens the drive (`findmnt | grep -i kobo`), and verify in Chrome that a small HTTPS test page can pick it, sees it leave and return, and writes a file that the Kobo shows after ejecting
+- [ ] 1.1 With João's Kobo and laptop: note where the system opens the drive (`findmnt | grep -i kobo`), turn on `brave://flags/#file-system-access-api`, and verify in João's Brave that a small HTTPS test page can pick the drive, sees it leave and return, keeps access after a restart of Brave, and writes a file that the Kobo shows after ejecting
 - [ ] 1.2 Find the addresses of EPUB, MOBI and TXT files on `gutenberg.pglaf.org`, and verify that one book downloads in each format with the app's user agent
 
 ## 2. Pass book files on
@@ -22,7 +22,8 @@
 - [ ] 4.1 Add `kobo.js` with the "Connect Kobo" button, the picker, the check for `.kobo` and the remembered drive, and verify in Chromium with a stand-in folder that a Kobo is accepted and another folder is refused
 - [ ] 4.2 Show and hide the load buttons as the Kobo comes and goes, and verify in Chromium that both happen within 5 seconds
 - [ ] 4.3 Verify in Chromium that at a plain HTTP address of another host the page shows no Kobo controls and has no script errors
-- [ ] 4.4 Describe the browsers, HTTPS, "Allow on every visit" and the `/run/media` workaround in the README, and verify the workaround's commands on a Linux system
+- [ ] 4.4 Show the Brave setting when it is off, and verify in Chromium, with `navigator.brave` present and the picker removed, that the page shows it instead of the button
+- [ ] 4.5 Describe the browsers, the Brave setting, HTTPS, "Allow on every visit" and the `/run/media` workaround in the README, and verify the workaround's commands on a Linux system
 
 ## 5. Load a book
 
