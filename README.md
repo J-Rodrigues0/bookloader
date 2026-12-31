@@ -1,6 +1,6 @@
 # bookloader
 
-Searches several sites for a book and shows a download button for each file format. Pick a format to see only books that have it. It needs Linux and Python 3.11 or later, and no other packages.
+Searches several sites for a book and shows a download button for each file format. Pick a format to see only books that have it: its button comes first and stands out, and the other formats of each book follow. It needs Linux and Python 3.11 or later, and no other packages.
 
 ```bash
 python3 app.py

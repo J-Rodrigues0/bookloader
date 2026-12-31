@@ -32,13 +32,15 @@ def read_version(path=VERSION_FILE):
 VERSION = read_version()
 
 
-def render_book(book):
+def render_book(book, wanted=None):
+    """Return a result, with the wanted format first and the others less prominent."""
     title = html.escape(book.title)
     about = " · ".join(html.escape(part) for part in (book.author, book.year, book.source) if part)
     buttons = "".join(
-        f'<a class="button" href="{html.escape(book.downloads[name])}" rel="noreferrer"'
+        f'<a class="{"button" if wanted in (None, name) else "button other"}" href="{html.escape(book.downloads[name])}" rel="noreferrer"'
         f' aria-label="Download {title} as {label}">Download {label}</a>'
-        for name, label in FORMATS.items() if name in book.downloads
+        for name, label in sorted(FORMATS.items(), key=lambda item: item[0] != wanted)
+        if name in book.downloads
     )
     return (
         f'<li><h2><a href="{html.escape(book.page)}" rel="noreferrer">{title}</a></h2>'
@@ -60,7 +62,7 @@ def render_page(query="", wanted=None, books=None, problems=None, message=""):
             f'<p class="note">{html.escape(name)}: {html.escape(problem)}</p>'
             for name, problem in problems.items()
         )
-        results += f"<ul>{''.join(map(render_book, books))}</ul>"
+        results += f"<ul>{''.join(render_book(book, wanted) for book in books)}</ul>"
     name = html.escape(query)
     return f"""<!doctype html>
 <html lang="en">

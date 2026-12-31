@@ -179,7 +179,10 @@ def matches(book, query):
 
 
 def search_all(sources, query, wanted=None):
-    """Search all sites at once. Return (books, {site: problem})."""
+    """Search all sites at once. Return (books, {site: problem}).
+
+    With a wanted format, only books that have it are returned, with all their formats.
+    """
     pool = ThreadPoolExecutor(len(sources))
     searches = [(source, pool.submit(source.search, query)) for source in sources]
     pool.shutdown(wait=False)
@@ -192,8 +195,8 @@ def search_all(sources, query, wanted=None):
         except (Exception, FutureTimeout) as error:  # One broken site must not hide the others.
             print(f"{source.name}: {error!r}", flush=True)
             problems[source.name] = "No answer. Try again later."
-    if wanted:
-        for book in books:
-            book.downloads = {name: url for name, url in book.downloads.items() if name == wanted}
-    books = [book for book in books if book.downloads and matches(book, query)]
+    books = [
+        book for book in books
+        if (wanted in book.downloads if wanted else book.downloads) and matches(book, query)
+    ]
     return sorted(books, key=lambda book: rank(book, query)), problems
