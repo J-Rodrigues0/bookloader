@@ -1,6 +1,6 @@
 # bookloader
 
-Searches several sites for a book and shows a download button for each file format. Pick a format to see only books that have it: its button comes first and stands out, and the other formats of each book follow. It needs Linux and Python 3.11 or later, and no other packages.
+Searches several sites for a book and shows a download button for each file format. Pick a format to see only books that have it: its button comes first and stands out, and the other formats of each book follow. With a Kobo connected to your computer, the page can also put books straight onto it. It needs Linux and Python 3.11 or later, and no other packages.
 
 ```bash
 python3 app.py
@@ -24,13 +24,29 @@ All books are free to download legally, because they are out of copyright in the
 | [Internet Archive](https://archive.org/details/texts) | Old books scanned by libraries | EPUB, PDF, TXT, depending on the book |
 | [Wikisource](https://en.wikisource.org) | Classics in English, typed out by volunteers | EPUB |
 
-A book is shown when every word of the search is in its title or author. Wikisource is searched by title only. Files go from the site straight to your browser, not through the Pi.
+A book is shown when every word of the search is in its title or author. Wikisource is searched by title only. Files that you download go from the site straight to your browser. Only files for a Kobo go through the Pi, which does not keep them.
 
 Project Gutenberg does not allow programs to search its website, so the app downloads its [catalogue](https://www.gutenberg.org/ebooks/offline_catalogs) once a week and searches that. The other sites are asked at the time of the search. When one does not answer, the page says so and shows the results of the others. Wikisource does this when it gets many requests. Results are remembered for 10 minutes, or for one minute when a site did not answer.
 
 The page shows 5 books at a time, and you can change that to 10, 50 or 100 below the results. Next to it, you can go to the next or previous page, or pick any page. Each site gives at most its 100 best matches.
 
 From the Internet Archive, only library collections are included, because anyone can upload to the others. Books to borrow are left out, and so are books that are less than 95 years old unless they are marked as out of copyright. The EPUB and TXT files are made from the scans by a computer and have reading errors, so prefer the PDF there.
+
+## Load books onto a Kobo
+
+This works on a computer in Brave, Chrome, Edge and similar browsers, when the page has an HTTPS address, such as one from Tailscale, or runs on the same computer. In Firefox and Safari, on phones, and at `http://PI:8081`, the page has only the download buttons.
+
+1. In Brave, open `brave://flags/#file-system-access-api`, set it to **Enabled** and restart Brave. Other browsers don't need this.
+2. Connect the Kobo to the computer and tap **Connect** on it.
+3. Press **Connect Kobo** on the page, pick the Kobo's drive, usually called `KOBOeReader`, and allow changes.
+4. Press **Load to Kobo** next to a book, select the format and press **Load**. The file goes into the `bookloader` folder at the root of the Kobo.
+5. Eject the Kobo on the computer before you unplug it. It then adds the books to its library.
+
+The page remembers the drive and notices within a few seconds when you plug in the Kobo or remove it. On a later visit the browser can ask for access again. Choose **Allow on every visit**, if it offers that, to skip the question from then on. Any Kobo works: if yours opens in another place, pick its drive again.
+
+The formats are EPUB, PDF, MOBI and TXT, because [Kobo does not list AZW3](https://help.kobo.com/hc/en-us/articles/360017763713). Project Gutenberg's website is only for people, so the Pi gets its files from the project's [mirror](https://www.gutenberg.org/MIRRORS.ALL).
+
+Some Linux systems, such as Arch and Fedora, open USB drives in `/run/media`, which Chrome refuses. When no drive is picked on Linux, the page shows commands that make the Kobo open in `/media` instead.
 
 ## Test
 

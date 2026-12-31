@@ -9,6 +9,8 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from datetime import date
+from http.client import IncompleteRead
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from unittest import mock
 
 import app
@@ -28,12 +30,38 @@ and Other Stories",en,"Stoker, Bram, 1847-1912; Someone, Else",,,
 class FakeSource:
     def __init__(self, name, result):
         self.name, self.result, self.calls = name, result, 0
+        self.address = None
 
     def search(self, query):
         self.calls += 1
         if isinstance(self.result, Exception):
             raise self.result
         return [Book(**book) for book in self.result]
+
+    def file(self, identifier, wanted):
+        return self.address if (identifier, wanted) == ("7", "epub") else None
+
+
+class FakeSite(BaseHTTPRequestHandler):
+    """Sends "book" with a length, in chunks, or broken off halfway."""
+
+    def do_GET(self):
+        self.protocol_version = "HTTP/1.1"
+        self.close_connection = True
+        kind = self.path.strip("/")
+        self.send_response(503 if kind == "down" else 200)
+        self.send_header("Content-Type", "text/html" if kind == "page" else "application/epub+zip")
+        if "chunks" in kind:
+            self.send_header("Transfer-Encoding", "chunked")
+            self.end_headers()
+            self.wfile.write(b"4\r\nbook\r\n" + (b"" if "broken" in kind else b"0\r\n\r\n"))
+        else:
+            self.send_header("Content-Length", "9" if "broken" in kind else "4")
+            self.end_headers()
+            self.wfile.write(b"book")
+
+    def log_message(self, *args):
+        pass
 
 
 def book(title="Dracula", source="A", formats=("epub", "pdf"), **more):
@@ -96,12 +124,24 @@ class SourceTests(unittest.TestCase):
             {"name": "a b.pdf", "format": "Text PDF"},
         ]})
         archive = InternetArchive()
-        self.assertEqual(archive.locate("x1", "pdf"), "https://archive.org/download/x1/a%20b.pdf")
-        self.assertIsNone(archive.locate("x1", "epub"))
+        self.assertEqual(archive.file("x1", "pdf"), "https://archive.org/download/x1/a%20b.pdf")
+        self.assertIsNone(archive.file("x1", "epub"))
         fetch.reset_mock()
         for bad in ("../x", "a/b", "", "a\r\nb"):
-            self.assertIsNone(archive.locate(bad, "pdf"))
+            self.assertIsNone(archive.file(bad, "pdf"))
         fetch.assert_not_called()
+
+    def test_files_for_the_kobo(self):
+        gutenberg = Gutenberg(None)
+        self.assertEqual(gutenberg.file("345", "epub"),
+                         "https://gutenberg.pglaf.org/cache/epub/345/pg345-images-3.epub")
+        self.assertEqual(gutenberg.file("345", "txt"), "https://gutenberg.pglaf.org/cache/epub/345/pg345.txt")
+        self.assertIn("page=Dracula+%26+Co", Wikisource().file("Dracula & Co", "epub"))
+        for source in (gutenberg, Wikisource()):
+            for bad in ("https://example.org/x", "../345", "345/6", "", "a\nb"):
+                self.assertIsNone(source.file(bad, "epub"))
+            for wanted in ("pdf", None):
+                self.assertIsNone(source.file("345", wanted))
 
     def test_wikisource(self):
         self.answer({"query": {"pages": [
@@ -227,13 +267,66 @@ class PageTests(unittest.TestCase):
         self.assertNotIn("<nav", self.get("/?q=dracula")[1])
 
     def test_download(self):
-        self.archive.locate.return_value = "https://archive.org/download/x/x.pdf"
+        self.archive.file.return_value = "https://archive.org/download/x/x.pdf"
         status, _, headers = self.get("/download?id=x&format=pdf")
         self.assertEqual((status, headers["Location"]), (302, "https://archive.org/download/x/x.pdf"))
-        self.archive.locate.return_value = None
+        self.archive.file.return_value = None
         self.assertEqual(self.get("/download?id=x&format=pdf")[0], 404)
-        self.archive.locate.side_effect = OSError("down")
+        self.archive.file.side_effect = OSError("down")
         self.assertEqual(self.get("/download?id=x&format=pdf")[0], 502)
+
+    def test_kobo_button(self):
+        def buttons(path, **more):
+            self.source.result = [book(id="7 &", **more)]
+            self.server.cache.clear()
+            return re.findall(r'<button type="button" class="load"([^>]*)>', self.get(path)[1])
+
+        found, = buttons("/?q=dracula", formats=("txt", "azw3", "pdf", "epub"))
+        self.assertIn('data-file="/file?source=A&amp;id=7+%26"', found)
+        self.assertIn('data-name="Dracula - Bram Stoker (A)"', found)
+        self.assertIn('data-formats="epub pdf txt" data-selected="epub"', found)
+        self.assertTrue(found.endswith(" hidden"))
+        self.assertIn('data-selected="pdf"', buttons("/?q=dracula&format=pdf")[0])
+        self.assertIn('data-selected="epub"', buttons("/?q=dracula&format=azw3", formats=("epub", "azw3"))[0])
+        self.assertEqual(buttons("/?q=dracula", formats=("azw3",)), [])
+
+    def test_file_name(self):
+        def name(title, author="", source="Project Gutenberg"):
+            return app.file_name(Book(title, author, source, ""))
+
+        self.assertEqual(name("Who? What/Where: A Book"), "Who What Where A Book (Project Gutenberg)")
+        self.assertEqual(name("..Os Maias\u202e\n", "Queirós, Eça de"),
+                         "Os Maias - Queirós, Eça de (Project Gutenberg)")
+        self.assertEqual(name("???"), "Book (Project Gutenberg)")
+        long = name("a" * 300, "b" * 300)
+        self.assertLessEqual(len(long), 150)
+        self.assertTrue(long.endswith("b (Project Gutenberg)"))
+
+    def test_passes_files_on(self):
+        site = ThreadingHTTPServer(("127.0.0.1", 0), FakeSite)
+        self.addCleanup(site.server_close)
+        self.addCleanup(site.shutdown)
+        threading.Thread(target=site.serve_forever, daemon=True).start()
+
+        def get(kind, path="/file?source=A&id=7&format=epub"):
+            self.source.address = f"http://127.0.0.1:{site.server_port}/{kind}"
+            return self.get(path)
+
+        with mock.patch.dict("os.environ", {"no_proxy": "127.0.0.1"}):
+            status, body, headers = get("length")
+            self.assertEqual((status, body, headers["Content-Length"]), (200, "book", "4"))
+            self.assertEqual(headers["Content-Type"], "application/octet-stream")
+            self.assertEqual(get("chunks")[:2], (200, "book"))
+            for kind in ("broken", "broken-chunks"):
+                with self.assertRaises(IncompleteRead):
+                    get(kind)
+            self.assertEqual(get("down")[0], 502)
+            self.assertEqual(get("page")[0], 502)
+        with mock.patch.object(app, "open_url") as opened:
+            for query in ("source=B&id=7&format=epub", "source=A&id=7&format=pdf", "source=A&id=7",
+                          "source=A&id=http://127.0.0.1/&format=epub", ""):
+                self.assertEqual(get("length", "/file?" + query)[0], 404)
+            opened.assert_not_called()
 
     def test_health_and_unknown_page(self):
         self.assertEqual(json.loads(self.get("/health")[1]), {"version": app.VERSION})

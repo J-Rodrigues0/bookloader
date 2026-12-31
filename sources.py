@@ -29,15 +29,20 @@ class Book:
     page: str
     year: str = ""
     downloads: dict = field(default_factory=dict)  # format: address
+    id: str = ""  # what file() of the site needs
 
 
 class NotReady(Exception):
     """The site can't be searched yet. The message says why."""
 
 
-def fetch(url, timeout=TIMEOUT):
+def open_url(url, timeout=TIMEOUT):
     request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT, "Accept": "*/*"})
-    with urllib.request.urlopen(request, timeout=timeout) as response:
+    return urllib.request.urlopen(request, timeout=timeout)
+
+
+def fetch(url, timeout=TIMEOUT):
+    with open_url(url, timeout) as response:
         return response.read()
 
 
@@ -62,9 +67,20 @@ class Gutenberg:
     name = "Project Gutenberg"
     # Gutenberg makes these from every text.
     files = {"epub": "epub3.images", "mobi": "kindle.images", "azw3": "kf8.images", "txt": "txt.utf-8"}
+    # Its website is only for people. Programs get the same files from its mirror:
+    # https://www.gutenberg.org/MIRRORS.ALL
+    mirror = "https://gutenberg.pglaf.org/cache/epub"
+    mirror_files = {"epub": "pg{}-images-3.epub", "mobi": "pg{}-images.mobi",
+                    "azw3": "pg{}-images-kf8.mobi", "txt": "pg{}.txt"}
 
     def __init__(self, catalog):
         self.catalog = catalog
+
+    def file(self, identifier, wanted):
+        """Return the address of a book's file for a program, or None without that format."""
+        if wanted not in self.mirror_files or not re.fullmatch(r"[1-9][0-9]{0,6}", identifier):
+            return None
+        return f"{self.mirror}/{identifier}/" + self.mirror_files[wanted].format(identifier)
 
     def search(self, query):
         if self.catalog.age() is None:
@@ -74,7 +90,7 @@ class Gutenberg:
                  downloads={
                      name: f"https://www.gutenberg.org/ebooks/{number}.{file}"
                      for name, file in self.files.items()
-                 })
+                 }, id=str(number))
             for number, title, authors, _ in self.catalog.search(query, LIMIT)
         ]
 
@@ -118,11 +134,11 @@ class InternetArchive:
                 {
                     name: "/download?" + urlencode({"id": identifier, "format": name})
                     for name, kinds in self.formats.items() if set(kinds) & set(available)
-                },
+                }, identifier,
             ))
         return books
 
-    def locate(self, identifier, wanted):
+    def file(self, identifier, wanted):
         """Return the address of a book's file, or None without that format."""
         if wanted not in self.formats or not re.fullmatch(r"[A-Za-z0-9][\w.-]{0,199}", identifier, re.A):
             return None
@@ -155,10 +171,17 @@ class Wikisource:
                 continue
             books.append(Book(
                 title, "", self.name, "https://en.wikisource.org/wiki/" + quote(title.replace(" ", "_")),
-                downloads={"epub": "https://ws-export.wmcloud.org/?" + urlencode(
-                    {"lang": "en", "format": "epub-3", "page": title})},
+                downloads={"epub": self.file(title, "epub")}, id=title,
             ))
         return books[:LIMIT]
+
+    def file(self, title, wanted):
+        """Return the address of a book's file, or None without that format."""
+        # No page title has these characters, and a slash means a chapter.
+        if wanted != "epub" or not re.fullmatch(r"[^/#<>\[\]{|}\x00-\x1f]{1,255}", title):
+            return None
+        return "https://ws-export.wmcloud.org/?" + urlencode(
+            {"lang": "en", "format": "epub-3", "page": title})
 
 
 def rank(book, query):
