@@ -17,7 +17,7 @@ from sources import FORMATS, Gutenberg, InternetArchive, Wikisource, fetch, sear
 VERSION_FILE = Path(__file__).with_name("VERSION")
 STYLE = Path(__file__).with_name("style.css").read_text()
 MAX_QUERY = 200
-PAGE_SIZES = (10, 50, 100)
+PAGE_SIZES = (5, 10, 50, 100)  # the first is the default
 CACHE_SECONDS = 600
 # Shorter when a site did not answer, but long enough to go through the pages.
 CACHE_SECONDS_INCOMPLETE = 60

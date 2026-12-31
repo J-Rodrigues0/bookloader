@@ -200,12 +200,12 @@ class PageTests(unittest.TestCase):
             return page, re.findall(r"Dracula (\d+)</a></h2>", page)
 
         page, shown = titles("/?q=dracula&format=pdf")
-        self.assertEqual((shown[0], shown[-1], len(shown)), ("001", "010", 10))
+        self.assertEqual((shown[0], shown[-1], len(shown)), ("001", "005", 5))
         self.assertIn("61 books", page)
         self.assertIn("<option selected>1</option><option>2</option>", page)
-        self.assertIn("<option>7</option></select> of 7", page)
+        self.assertIn("<option>13</option></select> of 13", page)
         self.assertGreater(page.index("Per page:"), page.index("</ul>"))
-        self.assertIn('href="/?q=dracula&amp;format=pdf&amp;size=10&amp;page=2" rel="next"', page)
+        self.assertIn('href="/?q=dracula&amp;format=pdf&amp;size=5&amp;page=2" rel="next"', page)
         self.assertNotIn('rel="prev"', page)
 
         page, shown = titles("/?q=dracula&size=50&page=2")
@@ -221,7 +221,7 @@ class PageTests(unittest.TestCase):
         self.assertIn("Per page:", page)
         self.assertEqual(titles("/?q=dracula&page=99")[1], ["061"])
         for odd in ("size=7&page=0", "size=-1&page=x", "size=%C2%B2&page=1e9"):
-            self.assertEqual(len(titles(f"/?q=dracula&{odd}")[1]), 10)
+            self.assertEqual(len(titles(f"/?q=dracula&{odd}")[1]), 5)
 
     def test_few_results_have_no_page_controls(self):
         self.assertNotIn("<nav", self.get("/?q=dracula")[1])
