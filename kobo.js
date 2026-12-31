@@ -1,4 +1,4 @@
-// Loads books onto a Kobo that is connected to the computer with this page.
+// Loads books onto a Kobo that is connected to the device with this page.
 (() => {
   const FOLDER = "bookloader";
   const CHECK_EVERY = 3000;
@@ -8,10 +8,12 @@
   const help = panel.querySelector("details");
   const buttons = document.querySelectorAll("button.load");
 
-  // Brave and Chrome need HTTPS for this. Phones and tablets are not supported yet.
-  if (!isSecureContext || /Android|Mobile/.test(navigator.userAgent)) return;
+  const android = /Android/.test(navigator.userAgent);
+
+  if (!isSecureContext) return;
   if (!window.showDirectoryPicker) {
-    if (navigator.brave) {
+    // Brave has the setting only on computers.
+    if (navigator.brave && !/Android|Mobile/.test(navigator.userAgent)) {
       panel.hidden = false;
       connect.hidden = true;
       status.textContent = "To load books onto a Kobo, open brave://flags/#file-system-access-api, "
@@ -94,7 +96,7 @@
       if (connected) return;  // Only remembering it failed.
       // The browser gives the same error for a closed picker and a refused drive.
       show(false, "No drive was picked.");
-      help.hidden = !/Linux/.test(navigator.userAgent);
+      help.hidden = android || !/Linux/.test(navigator.userAgent);
     }
   });
 
@@ -155,13 +157,16 @@
 
   async function save(folder, name, data, signal) {
     const file = await folder.getFileHandle(name, { create: true });
+    const before = (await file.getFile()).size;
     try {
       // The browser writes to another file, and puts it in place at the end.
       await data.stream().pipeTo(await file.createWritable(), { signal });
     } catch (error) {
-      // Remove the empty file made above, but keep a book that was there before.
+      // Remove the empty file made above, or part of a book, which Android can leave.
+      // Keep a book that was there before.
       try {
-        if (!(await file.getFile()).size) await folder.removeEntry(name);
+        const { size } = await file.getFile();
+        if (!size || size !== before) await folder.removeEntry(name);
       } catch { /* The Kobo is gone. */ }
       throw error;
     }
@@ -201,7 +206,7 @@
       note.textContent = "Saving on the Kobo…";
       await save(folder, name, data, mine.signal);
       progress.hidden = true;
-      note.textContent = `Saved in the ${FOLDER} folder. Eject the Kobo on this computer before you unplug it.`;
+      note.textContent = `Saved in the ${FOLDER} folder. Eject the Kobo on this device before you unplug it.`;
       cancel.textContent = "Close";
     } catch (error) {
       console.log("Can't load the book", error);

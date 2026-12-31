@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Lets a user put a book from the search results straight onto a Kobo that is connected to the computer that has the page open.
+Lets a user put a book from the search results straight onto a Kobo that is connected to the computer or phone that has the page open.
 
 ## ADDED Requirements
 
@@ -13,12 +13,16 @@ The page SHALL offer to connect a Kobo only when the browser lets the page write
 - **WHEN** the user opens the page in Chrome on a computer at an HTTPS address
 - **THEN** the page shows a "Connect Kobo" button
 
+#### Scenario: Chrome on Android
+- **WHEN** the user opens the page in Chrome 132 or later on Android at an HTTPS address
+- **THEN** the page shows a "Connect Kobo" button
+
 #### Scenario: Brave with the setting off
 - **WHEN** the user opens the page in Brave on a computer at an HTTPS address, and Brave's setting for access to files is off
 - **THEN** the page shows which Brave setting to turn on, instead of the "Connect Kobo" button
 
 #### Scenario: Browser or address without support
-- **WHEN** the user opens the page in Firefox, on a phone or tablet, or at a plain HTTP address of another device
+- **WHEN** the user opens the page in Firefox, on an iPhone, or at a plain HTTP address of another device
 - **THEN** the page shows no Kobo controls, and the download buttons work as before
 
 ### Requirement: Connect a Kobo by picking its drive
