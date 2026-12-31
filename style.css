@@ -22,3 +22,18 @@ nav[aria-label="Pages"] { gap: .8rem; }
 .note { font-size: .9rem; opacity: .7; margin: 0 0 .6rem; }
 footer { position: fixed; right: 0; bottom: 0; padding: .3rem .6rem; font-size: .7rem;
   background: Canvas; color: GrayText; }
+[hidden] { display: none !important; }
+.load { padding: .4rem .7rem; font-size: .9rem; }
+#kobo { margin-bottom: 1.5rem; font-size: .9rem; }
+#kobo p { margin: 0 0 .6rem; }
+#kobo button { padding: .4rem .7rem; }
+pre { overflow-x: auto; padding: .7rem; border: 1px solid #8884; border-radius: 6px; }
+dialog { width: min(26rem, calc(100vw - 4rem)); border: 1px solid #8888; border-radius: 10px; padding: 1.2rem; }
+dialog::backdrop { background: #0008; }
+dialog h2 { font-size: 1.1rem; margin: 0 0 1rem; overflow-wrap: anywhere; }
+dialog fieldset { display: flex; flex-wrap: wrap; gap: .5rem 1.2rem; border: 0; padding: 0; margin: 0; }
+dialog legend { font-size: .9rem; opacity: .7; margin-bottom: .4rem; }
+dialog input { flex: none; }
+dialog progress { width: 100%; margin-top: 1rem; }
+dialog p { font-size: .9rem; }
+dialog div { display: flex; gap: .5rem; justify-content: flex-end; margin-top: 1rem; }

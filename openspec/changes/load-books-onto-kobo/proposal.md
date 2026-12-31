@@ -19,7 +19,7 @@ Getting a book from the app onto a Kobo takes three steps today: download it, fi
 - **It works only in Brave, Chrome, Edge and similar browsers on a computer.** Firefox and Safari do not let a page write to a drive. They keep the download buttons.
 - **Brave needs one setting first.** João uses Brave, which has this turned off. The user turns on "File System Access API" at `brave://flags/#file-system-access-api` and restarts Brave. The page says so when it is off. The setting lets every site ask for access to a folder, but each site still needs the user to pick one.
 - **It works only over HTTPS**, such as the Tailscale address. At `http://PI:8081` the browser turns the feature off.
-- **On some Linux systems the browser refuses the Kobo's drive.** Since November 2026, Chrome blocks everything under `/run`. Brave is built on the same code, so it is expected to do the same. Systems such as Arch and Fedora open USB drives in `/run/media`. Ubuntu and Debian use `/media`, which is not blocked. The README will explain how to change the location.
+- **On some Linux systems the browser refuses the Kobo's drive.** Since November 2026, Chrome blocks everything under `/run`. Brave is built on the same code, so it is expected to do the same. Systems such as Arch and Fedora open USB drives in `/run/media`. Ubuntu and Debian use `/media`, which is not blocked. The page shows how to change the location.
 
 ### Out of scope
 

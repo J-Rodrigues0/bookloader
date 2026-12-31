@@ -56,7 +56,7 @@ Alternative: ask the user to download the file and then pick it. It needs no rel
 
 `render_book` adds a hidden "Load to Kobo" button with the site, the book, the suitable formats, the selected format and the file name without extension. `kobo.js` shows the buttons while a Kobo is connected. File names and format choice are then plain Python with normal tests.
 
-The name is `Title - Author (Site)`. The site keeps the same book from two sites apart. Characters that the Kobo's FAT32 drive does not allow become spaces, and dots and spaces at the ends are removed. The name is cut to 150 characters.
+The name is `Title - Author (Site)`. The site keeps the same book from two sites apart. Characters that the Kobo's FAT32 drive does not allow become spaces, and dots and spaces at the ends are removed. The title is cut to 80 characters and the author to 40, which keeps the name under 150.
 
 ### Keep the script in `kobo.js`
 
@@ -64,14 +64,13 @@ The script is too long for the text in `app.py`. The app reads it at startup and
 
 ### Write with the browser's own safe save
 
-The browser writes to a temporary file and gives it the final name only when the page closes it. On an error the page cancels the write, so no incomplete book appears under its name. The page checks whether the file exists before it starts, to ask about replacing it.
+The browser writes to a temporary file and gives it the final name only when the page closes it. On an error the page cancels the write, so no incomplete book appears under its name. The browser first creates an empty file, which the page removes on an error. It cannot do that when the Kobo is unplugged during the write, so it treats an empty file as missing on the next load. The page gets the whole file before it starts to write, which keeps that moment short. The page checks whether the file exists before it starts, to ask about replacing it.
 
 ## Risks / Trade-offs
 
-- [The laptop opens USB drives in `/run/media`, so the browser refuses the Kobo] → When the picker fails, the page links to the README, which explains how to open drives in `/media` instead. Check this on João's laptop before building the rest (task 1.1).
+- [The laptop opens USB drives in `/run/media`, so the browser refuses the Kobo] → When the picker fails, the page shows on Linux how to open the Kobo in `/media` instead. João chose to find out on the first try, so task 1.1 comes after the merge.
 - [Brave could treat remembered access differently from Chrome, and might not offer "Allow on every visit"] → Task 1.1 checks it in Brave. Without it, one click on "Connect Kobo" is needed on each visit.
 - [The remembered drive is not found after plugging in again, because it got another path] → "Connect Kobo" always lets the user pick again. Task 1.1 checks this too.
-- [`gutenberg.pglaf.org` could not be reached from the cloud session, so its file addresses are not confirmed] → Task 1.2 checks them first. Without that mirror, Project Gutenberg books get no "Load to Kobo" button until Project Gutenberg agrees to another way.
 - [Large scans take long, because they pass through the Pi and possibly Tailscale] → The dialog shows the progress and can be cancelled.
 - [Anyone who can open the app can use the Pi to get these books] → The same people can already search and download, and only the three sites are reachable.
 - [The tests do not run JavaScript] → The Python tests cover the server side. The script is checked in Chromium, which Brave is built on, with a stand-in folder before merging, and with the real Kobo after it.

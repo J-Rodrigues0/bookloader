@@ -18,7 +18,7 @@ The page SHALL offer to connect a Kobo only when the browser lets the page write
 - **THEN** the page shows which Brave setting to turn on, instead of the "Connect Kobo" button
 
 #### Scenario: Browser or address without support
-- **WHEN** the user opens the page in Firefox, or at a plain HTTP address of another device
+- **WHEN** the user opens the page in Firefox, on a phone or tablet, or at a plain HTTP address of another device
 - **THEN** the page shows no Kobo controls, and the download buttons work as before
 
 ### Requirement: Connect a Kobo by picking its drive
@@ -107,7 +107,7 @@ The page MUST NOT replace a file in the `bookloader` folder unless the user conf
 - **THEN** the dialog says so and offers to replace the file or cancel
 
 ### Requirement: Report a failed load
-When a load fails, the page SHALL say what went wrong and let the user try again. It MUST NOT leave an incomplete file under the book's name.
+When a load fails, the page SHALL say what went wrong and let the user try again. It MUST NOT leave part of a book under the book's name.
 
 #### Scenario: The site does not answer
 - **WHEN** the book's site does not deliver the file
@@ -116,6 +116,7 @@ When a load fails, the page SHALL say what went wrong and let the user try again
 #### Scenario: Kobo removed or full
 - **WHEN** the Kobo is unplugged or runs out of space during a load
 - **THEN** the dialog says that the book was not saved
+- **AND** an empty file that remains does not count as the book on the next load
 
 ### Requirement: Pass on only files of the book sites
 The app SHALL deliver a book's file to the page only for a site it searches, a book name or number that is valid there, and a format that the site has. It MUST NOT accept a web address, and MUST NOT keep the file.

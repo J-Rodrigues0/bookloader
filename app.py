@@ -7,15 +7,24 @@ import re
 import tempfile
 import threading
 import time
+import unicodedata
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlencode, urlsplit
 
 from catalog import Catalog, start_refreshing
-from sources import FORMATS, Gutenberg, InternetArchive, Wikisource, fetch, search_all, words_of
+from sources import FORMATS, Gutenberg, InternetArchive, Wikisource, fetch, open_url, search_all, words_of
 
 VERSION_FILE = Path(__file__).with_name("VERSION")
 STYLE = Path(__file__).with_name("style.css").read_text()
+KOBO_SCRIPT = Path(__file__).with_name("kobo.js").read_text()
+KOBO_FORMATS = ("epub", "pdf", "mobi", "txt")  # Kobo does not list AZW3
+FILE_TIMEOUT = 60  # Wikisource makes the file first
+BLOCK = 64 * 1024
+# Makes udisks open the Kobo in /media, for everyone on the computer.
+LINUX_FIX = """\
+echo 'ENV{ID_FS_LABEL}=="KOBOeReader", ENV{UDISKS_FILESYSTEM_SHARED}="1"' | sudo tee /etc/udev/rules.d/99-kobo.rules
+sudo udevadm control --reload"""
 MAX_QUERY = 200
 PAGE_SIZES = (5, 10, 50, 100)  # the first is the default
 CACHE_SECONDS = 600
@@ -36,6 +45,34 @@ def read_version(path=VERSION_FILE):
 VERSION = read_version()
 
 
+def file_name(book):
+    """Return a name for the book's file, without the extension, that the Kobo's drive allows."""
+    def clean(text, length):
+        text = "".join(
+            " " if c in '\\/:*?"<>|' or unicodedata.category(c)[0] == "C" else c for c in text
+        )
+        # The browser refuses names with a dot, a tilde or a space at the ends.
+        return " ".join(text.split())[:length].strip(" .~")
+
+    author = clean(book.author, 40)
+    return f"{clean(book.title, 80) or 'Book'}{f' - {author}' if author else ''} ({clean(book.source, 25)})"
+
+
+def render_kobo_button(book, wanted):
+    """Return the button that kobo.js shows while a Kobo is connected."""
+    formats = [name for name in KOBO_FORMATS if name in book.downloads]
+    if not formats:
+        return ""
+    values = {
+        "file": "/file?" + urlencode({"source": book.source, "id": book.id}),
+        "name": file_name(book),
+        "formats": " ".join(formats),
+        "selected": wanted if wanted in formats else formats[0],
+    }
+    data = "".join(f' data-{name}="{html.escape(value)}"' for name, value in values.items())
+    return f'<button type="button" class="load"{data} hidden>Load to Kobo</button>'
+
+
 def render_book(book, wanted=None):
     """Return a result, with the wanted format first and the others less prominent."""
     title = html.escape(book.title)
@@ -48,7 +85,7 @@ def render_book(book, wanted=None):
     )
     return (
         f'<li><h2><a href="{html.escape(book.page)}" rel="noreferrer">{title}</a></h2>'
-        f"<p>{about}</p><div>{buttons}</div></li>"
+        f"<p>{about}</p><div>{buttons}{render_kobo_button(book, wanted)}</div></li>"
     )
 
 
@@ -122,7 +159,25 @@ def render_page(query="", wanted=None, books=None, problems=None, message="", pa
 <input type="hidden" name="size" value="{size}">
 <button>Search</button>
 </form>
+<div id="kobo" hidden>
+<p><span role="status"></span> <button type="button">Connect Kobo</button></p>
+<details hidden>
+<summary>The browser refuses the Kobo's drive?</summary>
+<p>Some Linux systems open USB drives in <code>/run/media</code>, which the browser blocks.
+Run this once in a terminal, then unplug the Kobo and connect it again. It opens in <code>/media</code> from then on.</p>
+<pre>{html.escape(LINUX_FIX)}</pre>
+</details>
+</div>
 {results}
+<dialog id="load" aria-labelledby="load-title">
+<form method="dialog">
+<h2 id="load-title"></h2>
+<fieldset><legend>Format</legend></fieldset>
+<progress hidden></progress>
+<p role="status"></p>
+<div><button value="load">Load</button><button type="button" class="other">Cancel</button></div>
+</form>
+</dialog>
 <footer>Version {html.escape(VERSION)}</footer>
 <script>
 const button = document.querySelector("button");
@@ -131,6 +186,8 @@ const pages = document.querySelector("#pages");
 pages?.addEventListener("change", () => pages.submit());
 addEventListener("pageshow", () => {{ button.textContent = "Search"; pages?.reset(); }});
 </script>
+<script>
+{KOBO_SCRIPT}</script>
 </body>
 </html>
 """
@@ -182,6 +239,8 @@ class Handler(BaseHTTPRequestHandler):
             self.reply_page(200, render_page(query, wanted, *found, page=page, size=size))
         elif url.path == "/download":
             self.download(values.get("id", ""), wanted)
+        elif url.path == "/file":
+            self.pass_on(values.get("source"), values.get("id", ""), wanted)
         elif url.path == "/health":
             self.reply(200, "application/json", json.dumps({"version": VERSION}))
         else:
@@ -190,7 +249,7 @@ class Handler(BaseHTTPRequestHandler):
     def download(self, identifier, wanted):
         """Send the browser to the file, whose name only the Internet Archive knows."""
         try:
-            address = self.server.archive.locate(identifier, wanted)
+            address = self.server.archive.file(identifier, wanted)
         except Exception as error:  # Network errors come in many types.
             self.log_error("Can't find the file: %r", error)
             self.reply_page(502, render_page(message="The Internet Archive did not answer. Try again later."))
@@ -202,6 +261,41 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Location", address)
         self.send_header("Content-Length", "0")
         self.end_headers()
+
+    def pass_on(self, name, identifier, wanted):
+        """Pass a book's file on to kobo.js, because the sites don't let a page read their files."""
+        source = next((source for source in self.server.sources if source.name == name), None)
+        try:
+            address = source and source.file(identifier, wanted)
+            if not address:
+                self.reply(404, "text/plain; charset=utf-8", "Not found\n")
+                return
+            response = open_url(address, FILE_TIMEOUT)
+        except Exception as error:  # Network errors come in many types.
+            self.log_error("Can't get the file: %r", error)
+            self.reply(502, "text/plain; charset=utf-8", "The site did not answer\n")
+            return
+        with response:
+            if response.headers.get_content_type() == "text/html":  # an error page, not a book
+                self.reply(502, "text/plain; charset=utf-8", "The site did not send the book\n")
+                return
+            length = response.headers.get("Content-Length")
+            # Without a length, only chunks show the page that a file is incomplete.
+            self.protocol_version = "HTTP/1.1"
+            self.close_connection = True
+            self.send_response(200)
+            self.send_header("Content-Type", "application/octet-stream")
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.send_header("Connection", "close")
+            self.send_header(*(("Content-Length", length) if length else ("Transfer-Encoding", "chunked")))
+            self.end_headers()
+            try:
+                while block := response.read(BLOCK):
+                    self.wfile.write(block if length else b"%x\r\n%b\r\n" % (len(block), block))
+                if not length:
+                    self.wfile.write(b"0\r\n\r\n")
+            except Exception as error:  # The page sees that the file is incomplete.
+                self.log_error("The file broke off: %r", error)
 
     def reply_page(self, code, page):
         self.reply(code, "text/html; charset=utf-8", page)
