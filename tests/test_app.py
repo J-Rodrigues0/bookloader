@@ -1,5 +1,6 @@
 import gzip
 import json
+import re
 import tempfile
 import threading
 import unittest
@@ -123,7 +124,7 @@ class SearchTests(unittest.TestCase):
             FakeSource("D", NotReady("Wait.")),
         ], "dracula", "epub")
         self.assertEqual([b.title for b in found], ["Drácula", "The Dracula book"])
-        self.assertEqual(list(found[0].downloads), ["epub"])
+        self.assertEqual(list(found[0].downloads), ["epub", "pdf"])
         self.assertEqual(problems, {"C": "No answer. Try again later.", "D": "Wait."})
 
 
@@ -151,6 +152,11 @@ class PageTests(unittest.TestCase):
         with response:
             return response.status, response.read().decode(), response.headers
 
+    @staticmethod
+    def buttons(page):
+        """Return the class and format of each download button, in order."""
+        return re.findall(r'<a class="([^"]*)"[^>]*>Download (\w+)</a>', page)
+
     def test_empty_page_does_not_search(self):
         for path in ("/", "/?q=", "/?q=%20..."):
             self.assertEqual(self.get(path)[0], 200)
@@ -162,9 +168,14 @@ class PageTests(unittest.TestCase):
         self.assertIn("Dracula &lt;b&gt;", page)
         self.assertNotIn("Dracula <b>", page)
         self.assertIn('<option value="epub" selected>', page)
-        self.assertIn(">Download EPUB</a>", page)
-        self.assertNotIn(">Download PDF</a>", page)
-        self.assertIn(">Download PDF</a>", self.get("/?q=dracula")[1])
+        self.assertEqual(self.buttons(page), [("button", "EPUB"), ("button other", "PDF")])
+
+    def test_chosen_format_comes_first(self):
+        page = self.get("/?q=dracula&format=pdf")[1]
+        self.assertEqual(self.buttons(page), [("button", "PDF"), ("button other", "EPUB")])
+        page = self.get("/?q=dracula")[1]
+        self.assertEqual(self.buttons(page), [("button", "EPUB"), ("button", "PDF")])
+        self.assertIn("No books found", self.get("/?q=dracula&format=mobi")[1])
 
     def test_remembers_only_complete_answers(self):
         self.get("/?q=dracula")
