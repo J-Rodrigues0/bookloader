@@ -42,8 +42,8 @@ def render_book(book, wanted=None):
     about = " · ".join(html.escape(part) for part in (book.author, book.year, book.source) if part)
     buttons = "".join(
         f'<a class="{"button" if wanted in (None, name) else "button other"}" href="{html.escape(book.downloads[name])}" rel="noreferrer"'
-        f' aria-label="Download {title} as {label}">Download {label}</a>'
-        for name, label in sorted(FORMATS.items(), key=lambda item: item[0] != wanted)
+        f' aria-label="Download {title} as .{name}">.{name}</a>'
+        for name in sorted(FORMATS, key=lambda name: name != wanted)
         if name in book.downloads
     )
     return (
@@ -52,22 +52,35 @@ def render_book(book, wanted=None):
     )
 
 
-def render_pages(books, link, page, size):
-    """Return (books on this page, choice of page size, links to other pages)."""
-    last = max(1, -(-len(books) // size))
-    page = min(page, last)
-    sizes = ""
-    if len(books) > PAGE_SIZES[0]:
-        sizes = '<nav aria-label="Books per page">Per page:' + "".join(
-            f'<a href="{link(1, other)}"{" aria-current=true" if other == size else ""}>{other}</a>'
-            for other in PAGE_SIZES
-        ) + "</nav>"
+def render_pager(query, wanted, page, last, size):
+    """Return the links to other pages, the page selector and the choice of page size."""
+    values = {"q": query, "format": wanted or "", "size": size}
+
+    def link(**changes):
+        return html.escape("/?" + urlencode({**values, **changes}))
+
     pages = ""
     if last > 1:
-        previous = f'<a href="{link(page - 1, size)}" rel="prev">Previous</a>' if page > 1 else ""
-        following = f'<a href="{link(page + 1, size)}" rel="next">Next</a>' if page < last else ""
-        pages = f'<nav aria-label="Pages">{previous}<span>Page {page} of {last}</span>{following}</nav>'
-    return books[(page - 1) * size:page * size], sizes, pages
+        fields = "".join(
+            f'<input type="hidden" name="{name}" value="{html.escape(str(value))}">'
+            for name, value in values.items()
+        )
+        options = "".join(
+            f'<option{" selected" if number == page else ""}>{number}</option>'
+            for number in range(1, last + 1)
+        )
+        previous = f'<a href="{link(page=page - 1)}" rel="prev">Previous</a>' if page > 1 else ""
+        following = f'<a href="{link(page=page + 1)}" rel="next">Next</a>' if page < last else ""
+        pages = (
+            f'<nav aria-label="Pages">{previous}<form id="pages" action="/">{fields}'
+            f'<label>Page <select name="page">{options}</select> of {last}</label>'
+            f"<noscript><button>Go</button></noscript></form>{following}</nav>"
+        )
+    sizes = "".join(
+        f'<a href="{link(size=other)}"{" aria-current=true" if other == size else ""}>{other}</a>'
+        for other in PAGE_SIZES
+    )
+    return f'<div class="pager">{pages}<nav aria-label="Books per page">Per page:{sizes}</nav></div>'
 
 
 def render_page(query="", wanted=None, books=None, problems=None, message="", page=1, size=PAGE_SIZES[0]):
@@ -84,13 +97,12 @@ def render_page(query="", wanted=None, books=None, problems=None, message="", pa
             f'<p class="note">{html.escape(name)}: {html.escape(problem)}</p>'
             for name, problem in problems.items()
         )
-
-        def link(page, size):
-            values = {"q": query, "format": wanted or "", "size": size, "page": page}
-            return html.escape("/?" + urlencode(values))
-
-        shown, sizes, pages = render_pages(books, link, page, size)
-        results += f"{sizes}<ul>{''.join(render_book(book, wanted) for book in shown)}</ul>{pages}"
+        last = max(1, -(-len(books) // size))
+        page = min(page, last)
+        shown = books[(page - 1) * size:page * size]
+        results += f"<ul>{''.join(render_book(book, wanted) for book in shown)}</ul>"
+        if len(books) > PAGE_SIZES[0]:
+            results += render_pager(query, wanted, page, last, size)
     name = html.escape(query)
     return f"""<!doctype html>
 <html lang="en">
@@ -103,7 +115,7 @@ def render_page(query="", wanted=None, books=None, problems=None, message="", pa
 </head>
 <body>
 <h1>Book search</h1>
-<form action="/">
+<form class="search" action="/">
 <input type="search" name="q" value="{name}" maxlength="{MAX_QUERY}" required
  placeholder="Title or author" aria-label="Title or author">
 <select name="format" aria-label="File format">{options}</select>
@@ -115,7 +127,9 @@ def render_page(query="", wanted=None, books=None, problems=None, message="", pa
 <script>
 const button = document.querySelector("button");
 document.querySelector("form").addEventListener("submit", () => {{ button.textContent = "Searching…"; }});
-addEventListener("pageshow", () => {{ button.textContent = "Search"; }});
+const pages = document.querySelector("#pages");
+pages?.addEventListener("change", () => pages.submit());
+addEventListener("pageshow", () => {{ button.textContent = "Search"; pages?.reset(); }});
 </script>
 </body>
 </html>

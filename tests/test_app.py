@@ -156,7 +156,7 @@ class PageTests(unittest.TestCase):
     @staticmethod
     def buttons(page):
         """Return the class and format of each download button, in order."""
-        return re.findall(r'<a class="([^"]*)"[^>]*>Download (\w+)</a>', page)
+        return re.findall(r'<a class="([^"]*)"[^>]*>(\.\w+)</a>', page)
 
     def test_empty_page_does_not_search(self):
         for path in ("/", "/?q=", "/?q=%20..."):
@@ -169,13 +169,13 @@ class PageTests(unittest.TestCase):
         self.assertIn("Dracula &lt;b&gt;", page)
         self.assertNotIn("Dracula <b>", page)
         self.assertIn('<option value="epub" selected>', page)
-        self.assertEqual(self.buttons(page), [("button", "EPUB"), ("button other", "PDF")])
+        self.assertEqual(self.buttons(page), [("button", ".epub"), ("button other", ".pdf")])
 
     def test_chosen_format_comes_first(self):
         page = self.get("/?q=dracula&format=pdf")[1]
-        self.assertEqual(self.buttons(page), [("button", "PDF"), ("button other", "EPUB")])
+        self.assertEqual(self.buttons(page), [("button", ".pdf"), ("button other", ".epub")])
         page = self.get("/?q=dracula")[1]
-        self.assertEqual(self.buttons(page), [("button", "EPUB"), ("button", "PDF")])
+        self.assertEqual(self.buttons(page), [("button", ".epub"), ("button", ".pdf")])
         self.assertIn("No books found", self.get("/?q=dracula&format=mobi")[1])
 
     def test_remembers_incomplete_answers_for_less_time(self):
@@ -202,19 +202,23 @@ class PageTests(unittest.TestCase):
         page, shown = titles("/?q=dracula&format=pdf")
         self.assertEqual((shown[0], shown[-1], len(shown)), ("001", "010", 10))
         self.assertIn("61 books", page)
-        self.assertIn("Page 1 of 7", page)
+        self.assertIn("<option selected>1</option><option>2</option>", page)
+        self.assertIn("<option>7</option></select> of 7", page)
+        self.assertGreater(page.index("Per page:"), page.index("</ul>"))
         self.assertIn('href="/?q=dracula&amp;format=pdf&amp;size=10&amp;page=2" rel="next"', page)
         self.assertNotIn('rel="prev"', page)
 
         page, shown = titles("/?q=dracula&size=50&page=2")
         self.assertEqual((shown[0], len(shown)), ("051", 11))
         self.assertIn('rel="prev"', page)
+        self.assertIn("<option selected>2</option>", page)
         self.assertNotIn('rel="next"', page)
         self.assertIn('name="size" value="50"', page)
 
         page, shown = titles("/?q=dracula&size=100")
         self.assertEqual(len(shown), 61)
-        self.assertNotIn("Page 1 of", page)
+        self.assertNotIn('name="page"', page)
+        self.assertIn("Per page:", page)
         self.assertEqual(titles("/?q=dracula&page=99")[1], ["061"])
         for odd in ("size=7&page=0", "size=-1&page=x", "size=%C2%B2&page=1e9"):
             self.assertEqual(len(titles(f"/?q=dracula&{odd}")[1]), 10)
