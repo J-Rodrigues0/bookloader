@@ -32,7 +32,12 @@
 - [x] 5.3 Report failures, and verify in Chromium that a site that fails halfway and a folder that disappears both give a message and leave no book file
 - [x] 5.4 Describe loading and ejecting in the README, and verify the steps against the page
 
-## 6. Check it as a whole
+## 6. Chrome on Android
 
-- [x] 6.1 Run `python3 -m unittest` and `shellcheck deploy/*.sh`, and verify that both pass
-- [ ] 6.2 After the merge, verify with João on the real page that one book from each site loads and opens on the Kobo
+- [x] 6.1 Show the button in Chrome on Android, without the help for Linux or Brave, and verify in Chromium with an Android user agent
+- [ ] 6.2 After the merge, verify with João on an Android phone that the page can pick the Kobo, sees it leave and return, and loads a book that opens on the Kobo
+
+## 7. Check it as a whole
+
+- [x] 7.1 Run `python3 -m unittest` and `shellcheck deploy/*.sh`, and verify that both pass
+- [ ] 7.2 After the merge, verify with João on the real page that one book from each site loads and opens on the Kobo

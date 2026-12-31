@@ -1,6 +1,6 @@
 # bookloader
 
-Searches several sites for a book and shows a download button for each file format. Pick a format to see only books that have it: its button comes first and stands out, and the other formats of each book follow. With a Kobo connected to your computer, the page can also put books straight onto it. It needs Linux and Python 3.11 or later, and no other packages.
+Searches several sites for a book and shows a download button for each file format. Pick a format to see only books that have it: its button comes first and stands out, and the other formats of each book follow. With a Kobo connected to your computer or Android phone, the page can also put books straight onto it. It needs Linux and Python 3.11 or later, and no other packages.
 
 ```bash
 python3 app.py
@@ -34,13 +34,15 @@ From the Internet Archive, only library collections are included, because anyone
 
 ## Load books onto a Kobo
 
-This works on a computer in Brave, Chrome, Edge and similar browsers, when the page has an HTTPS address, such as one from Tailscale, or runs on the same computer. In Firefox and Safari, on phones, and at `http://PI:8081`, the page has only the download buttons.
+This works on a computer in Brave, Chrome, Edge and similar browsers, and on Android in Chrome 132 or later. The page needs an HTTPS address, such as one from Tailscale, or has to run on the same computer. In Firefox and Safari, in Brave on Android, on iPhones, and at `http://PI:8081`, the page has only the download buttons.
 
-1. In Brave, open `brave://flags/#file-system-access-api`, set it to **Enabled** and restart Brave. Other browsers don't need this.
-2. Connect the Kobo to the computer and tap **Connect** on it.
+On Android, connect the Kobo with a cable or adapter that lets the phone read USB drives. This has not been tried with a real Kobo yet.
+
+1. In Brave on a computer, open `brave://flags/#file-system-access-api`, set it to **Enabled** and restart Brave. Other browsers don't need this.
+2. Connect the Kobo to the computer or phone and tap **Connect** on it.
 3. Press **Connect Kobo** on the page, pick the Kobo's drive, usually called `KOBOeReader`, and allow changes.
 4. Press **Load to Kobo** next to a book, select the format and press **Load**. The file goes into the `bookloader` folder at the root of the Kobo.
-5. Eject the Kobo on the computer before you unplug it. It then adds the books to its library.
+5. Eject the Kobo on the computer or phone before you unplug it. It then adds the books to its library.
 
 The page remembers the drive and notices within a few seconds when you plug in the Kobo or remove it. On a later visit the browser can ask for access again. Choose **Allow on every visit**, if it offers that, to skip the question from then on. Any Kobo works: if yours opens in another place, pick its drive again.
 
