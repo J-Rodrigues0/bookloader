@@ -26,7 +26,9 @@ All books are free to download legally, because they are out of copyright in the
 
 A book is shown when every word of the search is in its title or author. Wikisource is searched by title only. Files go from the site straight to your browser, not through the Pi.
 
-Project Gutenberg does not allow programs to search its website, so the app downloads its [catalogue](https://www.gutenberg.org/ebooks/offline_catalogs) once a week and searches that. The other sites are asked at the time of the search. When one does not answer, the page says so and shows the results of the others. Wikisource does this when it gets many requests. Complete results are remembered for 10 minutes.
+Project Gutenberg does not allow programs to search its website, so the app downloads its [catalogue](https://www.gutenberg.org/ebooks/offline_catalogs) once a week and searches that. The other sites are asked at the time of the search. When one does not answer, the page says so and shows the results of the others. Wikisource does this when it gets many requests. Results are remembered for 10 minutes, or for one minute when a site did not answer.
+
+The page shows 10 books at a time, and you can change that to 50 or 100. Each site gives at most its 100 best matches.
 
 From the Internet Archive, only library collections are included, because anyone can upload to the others. Books to borrow are left out, and so are books that are less than 95 years old unless they are marked as out of copyright. The EPUB and TXT files are made from the scans by a computer and have reading errors, so prefer the PDF there.
 

@@ -18,7 +18,7 @@ FORMATS = {"epub": "EPUB", "pdf": "PDF", "mobi": "MOBI", "azw3": "AZW3", "txt": 
 # The sites ask programs to say what they are.
 USER_AGENT = "bookloader/1.0 (personal book search)"
 TIMEOUT = 12
-LIMIT = 20  # books from each site
+LIMIT = 100  # books from each site
 
 
 @dataclass
@@ -143,7 +143,7 @@ class Wikisource:
         words = " ".join(f'intitle:"{word}"' for word in words_of(query))
         url = "https://en.wikisource.org/w/api.php?" + urlencode({
             "action": "query", "format": "json", "formatversion": 2,
-            "generator": "search", "gsrsearch": words, "gsrnamespace": 0, "gsrlimit": 50,
+            "generator": "search", "gsrsearch": words, "gsrnamespace": 0, "gsrlimit": LIMIT,
             "prop": "pageprops", "ppprop": "disambiguation",
         })
         pages = fetch_json(url).get("query", {}).get("pages", [])

@@ -3,12 +3,13 @@
 import html
 import json
 import os
+import re
 import tempfile
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import parse_qs, urlsplit
+from urllib.parse import parse_qs, urlencode, urlsplit
 
 from catalog import Catalog, start_refreshing
 from sources import FORMATS, Gutenberg, InternetArchive, Wikisource, fetch, search_all, words_of
@@ -16,7 +17,10 @@ from sources import FORMATS, Gutenberg, InternetArchive, Wikisource, fetch, sear
 VERSION_FILE = Path(__file__).with_name("VERSION")
 STYLE = Path(__file__).with_name("style.css").read_text()
 MAX_QUERY = 200
+PAGE_SIZES = (10, 50, 100)
 CACHE_SECONDS = 600
+# Shorter when a site did not answer, but long enough to go through the pages.
+CACHE_SECONDS_INCOMPLETE = 60
 CACHE_SIZE = 100
 
 
@@ -48,7 +52,25 @@ def render_book(book, wanted=None):
     )
 
 
-def render_page(query="", wanted=None, books=None, problems=None, message=""):
+def render_pages(books, link, page, size):
+    """Return (books on this page, choice of page size, links to other pages)."""
+    last = max(1, -(-len(books) // size))
+    page = min(page, last)
+    sizes = ""
+    if len(books) > PAGE_SIZES[0]:
+        sizes = '<nav aria-label="Books per page">Per page:' + "".join(
+            f'<a href="{link(1, other)}"{" aria-current=true" if other == size else ""}>{other}</a>'
+            for other in PAGE_SIZES
+        ) + "</nav>"
+    pages = ""
+    if last > 1:
+        previous = f'<a href="{link(page - 1, size)}" rel="prev">Previous</a>' if page > 1 else ""
+        following = f'<a href="{link(page + 1, size)}" rel="next">Next</a>' if page < last else ""
+        pages = f'<nav aria-label="Pages">{previous}<span>Page {page} of {last}</span>{following}</nav>'
+    return books[(page - 1) * size:page * size], sizes, pages
+
+
+def render_page(query="", wanted=None, books=None, problems=None, message="", page=1, size=PAGE_SIZES[0]):
     options = '<option value="">Any format</option>' + "".join(
         f'<option value="{name}"{" selected" if name == wanted else ""}>{label}</option>'
         for name, label in FORMATS.items()
@@ -62,7 +84,13 @@ def render_page(query="", wanted=None, books=None, problems=None, message=""):
             f'<p class="note">{html.escape(name)}: {html.escape(problem)}</p>'
             for name, problem in problems.items()
         )
-        results += f"<ul>{''.join(render_book(book, wanted) for book in books)}</ul>"
+
+        def link(page, size):
+            values = {"q": query, "format": wanted or "", "size": size, "page": page}
+            return html.escape("/?" + urlencode(values))
+
+        shown, sizes, pages = render_pages(books, link, page, size)
+        results += f"{sizes}<ul>{''.join(render_book(book, wanted) for book in shown)}</ul>{pages}"
     name = html.escape(query)
     return f"""<!doctype html>
 <html lang="en">
@@ -79,6 +107,7 @@ def render_page(query="", wanted=None, books=None, problems=None, message=""):
 <input type="search" name="q" value="{name}" maxlength="{MAX_QUERY}" required
  placeholder="Title or author" aria-label="Title or author">
 <select name="format" aria-label="File format">{options}</select>
+<input type="hidden" name="size" value="{size}">
 <button>Search</button>
 </form>
 {results}
@@ -93,6 +122,11 @@ addEventListener("pageshow", () => {{ button.textContent = "Search"; }});
 """
 
 
+def read_number(text):
+    """Return a whole number from the address, or 1 when it is missing or odd."""
+    return int(text) if text and re.fullmatch(r"[1-9][0-9]{0,5}", text) else 1
+
+
 class Server(ThreadingHTTPServer):
     def __init__(self, address, sources, archive):
         super().__init__(address, Handler)
@@ -102,19 +136,19 @@ class Server(ThreadingHTTPServer):
         self.lock = threading.Lock()
 
     def search(self, query, wanted):
-        """Search, and remember complete answers so that the sites get fewer requests."""
+        """Search, and remember the answer so that the sites get fewer requests."""
         key = (" ".join(words_of(query)).casefold(), wanted)
         with self.lock:
             saved = self.cache.get(key)
-        if saved and time.monotonic() - saved[0] < CACHE_SECONDS:
+        if saved and time.monotonic() < saved[0]:
             return saved[1]
         result = search_all(self.sources, query, wanted)
-        if not result[1]:
-            with self.lock:
-                self.cache.pop(key, None)
-                while len(self.cache) >= CACHE_SIZE:
-                    self.cache.pop(next(iter(self.cache)))
-                self.cache[key] = (time.monotonic(), result)
+        seconds = CACHE_SECONDS_INCOMPLETE if result[1] else CACHE_SECONDS
+        with self.lock:
+            self.cache.pop(key, None)
+            while len(self.cache) >= CACHE_SIZE:
+                self.cache.pop(next(iter(self.cache)))
+            self.cache[key] = (time.monotonic() + seconds, result)
         return result
 
 
@@ -127,10 +161,11 @@ class Handler(BaseHTTPRequestHandler):
             wanted = None
         if url.path == "/":
             query = " ".join(values.get("q", "")[:MAX_QUERY].split())
-            if words_of(query):
-                self.reply_page(200, render_page(query, wanted, *self.server.search(query, wanted)))
-            else:
-                self.reply_page(200, render_page(query, wanted))
+            size = read_number(values.get("size"))
+            size = size if size in PAGE_SIZES else PAGE_SIZES[0]
+            found = self.server.search(query, wanted) if words_of(query) else ()
+            page = read_number(values.get("page"))
+            self.reply_page(200, render_page(query, wanted, *found, page=page, size=size))
         elif url.path == "/download":
             self.download(values.get("id", ""), wanted)
         elif url.path == "/health":

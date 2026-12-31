@@ -3,6 +3,7 @@ import json
 import re
 import tempfile
 import threading
+import time
 import unittest
 import urllib.error
 import urllib.parse
@@ -177,14 +178,49 @@ class PageTests(unittest.TestCase):
         self.assertEqual(self.buttons(page), [("button", "EPUB"), ("button", "PDF")])
         self.assertIn("No books found", self.get("/?q=dracula&format=mobi")[1])
 
-    def test_remembers_only_complete_answers(self):
+    def test_remembers_incomplete_answers_for_less_time(self):
         self.get("/?q=dracula")
-        self.get("/?q=Dracula")
-        self.assertEqual(self.source.calls, 1)
         self.source.result = OSError("down")
         self.assertIn("A: No answer", self.get("/?q=other")[1])
+        self.get("/?q=Dracula")
         self.get("/?q=other")
-        self.assertEqual(self.source.calls, 3)
+        self.assertEqual(self.source.calls, 2)
+        later = time.monotonic() + app.CACHE_SECONDS_INCOMPLETE + 1
+        with mock.patch.object(app.time, "monotonic", return_value=later):
+            self.get("/?q=dracula")
+            self.assertEqual(self.source.calls, 2)
+            self.get("/?q=other")
+            self.assertEqual(self.source.calls, 3)
+
+    def test_pages(self):
+        self.source.result = [book(f"Dracula {number:03}") for number in range(1, 62)]
+
+        def titles(path):
+            page = self.get(path)[1]
+            return page, re.findall(r"Dracula (\d+)</a></h2>", page)
+
+        page, shown = titles("/?q=dracula&format=pdf")
+        self.assertEqual((shown[0], shown[-1], len(shown)), ("001", "010", 10))
+        self.assertIn("61 books", page)
+        self.assertIn("Page 1 of 7", page)
+        self.assertIn('href="/?q=dracula&amp;format=pdf&amp;size=10&amp;page=2" rel="next"', page)
+        self.assertNotIn('rel="prev"', page)
+
+        page, shown = titles("/?q=dracula&size=50&page=2")
+        self.assertEqual((shown[0], len(shown)), ("051", 11))
+        self.assertIn('rel="prev"', page)
+        self.assertNotIn('rel="next"', page)
+        self.assertIn('name="size" value="50"', page)
+
+        page, shown = titles("/?q=dracula&size=100")
+        self.assertEqual(len(shown), 61)
+        self.assertNotIn("Page 1 of", page)
+        self.assertEqual(titles("/?q=dracula&page=99")[1], ["061"])
+        for odd in ("size=7&page=0", "size=-1&page=x", "size=%C2%B2&page=1e9"):
+            self.assertEqual(len(titles(f"/?q=dracula&{odd}")[1]), 10)
+
+    def test_few_results_have_no_page_controls(self):
+        self.assertNotIn("<nav", self.get("/?q=dracula")[1])
 
     def test_download(self):
         self.archive.locate.return_value = "https://archive.org/download/x/x.pdf"
