@@ -6,7 +6,8 @@ See `proposal.md` for the motivation. What shapes the approach, with how it was 
 
 - **The page has to write the file.** The Kobo is connected to the user's computer, not to the Pi. The browser's [folder picker](https://developer.mozilla.org/en-US/docs/Web/API/Window/showDirectoryPicker) is the only way for a page to write to it. It needs a click and HTTPS. Tried in Chromium 159: on plain HTTP under another host name, the function does not exist.
 - **WebUSB is no way around the picker.** It [blocks storage devices](https://groups.google.com/a/chromium.org/g/blink-dev/c/LZXocaeCwDw), and also needs the user to pick the device first.
-- **Chrome refuses `/run`.** Its [list of blocked folders](https://github.com/chromium/chromium/blob/main/chrome/browser/file_system_access/chrome_file_system_access_permission_context.cc) has `/run` with everything below it. Another Kobo web app [reports the same](https://github.com/nicoverbruggen/kobalt/discussions/225) since Chrome's update of 11 November 2026.
+- **Brave turns the folder picker off.** It is [behind a flag](https://developer.chrome.com/docs/capabilities/web-apis/file-system-access), and João uses Brave. Brave's source still has [that flag](https://github.com/brave/brave-core/blob/master/browser/about_flags.cc), for desktop systems only.
+- **Chrome refuses `/run`.** Its [list of blocked folders](https://github.com/chromium/chromium/blob/main/chrome/browser/file_system_access/chrome_file_system_access_permission_context.cc) has `/run` with everything below it. Another Kobo web app [reports the same](https://github.com/nicoverbruggen/kobalt/discussions/225) since Chrome's update of 11 November 2026. Brave is built on Chromium, but this was not tried in Brave.
 - **The page cannot fetch the files from the sites.** None of the answers from Project Gutenberg, the Internet Archive and Wikisource had the header (`Access-Control-Allow-Origin`) that lets another site's page read them. Normal download links do not need it.
 - **Project Gutenberg's website is [for people, not programs](https://www.gutenberg.org/policy/robot_access).** Its [mirror list](https://www.gutenberg.org/MIRRORS.ALL) names `gutenberg.pglaf.org`, run by Project Gutenberg, which includes the generated EPUB and MOBI files.
 - The app uses only the standard library, and the Pi has 2 GB of memory.
@@ -32,6 +33,12 @@ Every Kobo has a `.kobo` folder at the root of its drive. The page keeps the pic
 After the browser is closed, Chrome asks for access again. With ["Allow on every visit"](https://developer.chrome.com/blog/persistent-permissions-for-the-file-system-access-api) it stops asking. Until then, one click on "Connect Kobo" is needed per visit, because a page may ask only after a click.
 
 Alternative: the browser's events for changed folders. They are less certain for a drive that disappears, and one small check every 3 seconds costs nothing noticeable.
+
+### Explain the setting in Brave
+
+With the flag off, Brave looks like a browser without support. The page recognises Brave by `navigator.brave`, and shows the address of the setting instead of the "Connect Kobo" button. It shows the address as text to copy, because a page cannot link to `brave://`. It does so only on a computer and over HTTPS, where the setting helps.
+
+Alternative: only mention it in the README. Then the page would show nothing, and the user could not tell why.
 
 ### Pass the files through the Pi
 
@@ -61,12 +68,13 @@ The browser writes to a temporary file and gives it the final name only when the
 
 ## Risks / Trade-offs
 
-- [The laptop opens USB drives in `/run/media`, so Chrome refuses the Kobo] → When the picker fails, the page links to the README, which explains how to open drives in `/media` instead. Check this on João's laptop before building the rest (task 1.1).
+- [The laptop opens USB drives in `/run/media`, so the browser refuses the Kobo] → When the picker fails, the page links to the README, which explains how to open drives in `/media` instead. Check this on João's laptop before building the rest (task 1.1).
+- [Brave could treat remembered access differently from Chrome, and might not offer "Allow on every visit"] → Task 1.1 checks it in Brave. Without it, one click on "Connect Kobo" is needed on each visit.
 - [The remembered drive is not found after plugging in again, because it got another path] → "Connect Kobo" always lets the user pick again. Task 1.1 checks this too.
 - [`gutenberg.pglaf.org` could not be reached from the cloud session, so its file addresses are not confirmed] → Task 1.2 checks them first. Without that mirror, Project Gutenberg books get no "Load to Kobo" button until Project Gutenberg agrees to another way.
 - [Large scans take long, because they pass through the Pi and possibly Tailscale] → The dialog shows the progress and can be cancelled.
 - [Anyone who can open the app can use the Pi to get these books] → The same people can already search and download, and only the three sites are reachable.
-- [The tests do not run JavaScript] → The Python tests cover the server side. The script is checked in Chromium with a stand-in folder before merging, and with the real Kobo after it.
+- [The tests do not run JavaScript] → The Python tests cover the server side. The script is checked in Chromium, which Brave is built on, with a stand-in folder before merging, and with the real Kobo after it.
 
 ## Migration Plan
 
