@@ -4,7 +4,7 @@ form { display: flex; flex-wrap: wrap; gap: .6rem; margin-bottom: 1.5rem; }
 input, select, button { font: inherit; padding: .5rem .7rem; border: 1px solid #8888; border-radius: 6px; }
 input { flex: 1 1 14rem; min-width: 0; }
 button, .button { background: var(--accent); color: #fff; border: 0; cursor: pointer; }
-ul { list-style: none; padding: 0; margin: 0 0 3rem; }
+ul { list-style: none; padding: 0; margin: 0 0 1.5rem; }
 li { padding: 1rem 0; border-top: 1px solid #8884; }
 li h2 { font-size: 1.1rem; margin: 0; overflow-wrap: anywhere; }
 li h2 a { color: inherit; text-decoration: none; }
@@ -13,6 +13,10 @@ li p { margin: .2rem 0 .7rem; font-size: .9rem; opacity: .7; }
 li div { display: flex; flex-wrap: wrap; gap: .5rem; }
 .button { display: inline-block; padding: .4rem .7rem; border-radius: 6px; font-size: .9rem; text-decoration: none; }
 .other { background: none; color: inherit; box-shadow: inset 0 0 0 1px #8888; }
+nav { display: flex; gap: .4rem; align-items: center; margin: 0 0 1rem; font-size: .9rem; }
+nav a { color: inherit; padding: .3rem .6rem; border: 1px solid #8888; border-radius: 6px; text-decoration: none; }
+nav a[aria-current] { background: var(--accent); border-color: var(--accent); color: #fff; }
+nav[aria-label="Pages"] { gap: 1rem; justify-content: center; margin-bottom: 3rem; }
 .note { font-size: .9rem; opacity: .7; margin: 0 0 .6rem; }
 footer { position: fixed; right: 0; bottom: 0; padding: .3rem .6rem; font-size: .7rem;
   background: Canvas; color: GrayText; }
