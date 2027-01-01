@@ -14,7 +14,7 @@ from urllib.parse import parse_qs, urlencode, urlsplit
 
 from catalog import Catalog, start_refreshing
 from sources import FORMATS, Gutenberg, InternetArchive, Wikisource, fetch, open_url, search_all, words_of
-from visits import Visits, visitor_address
+from visits import VISIT_SCRIPT, Visits
 
 VERSION_FILE = Path(__file__).with_name("VERSION")
 STYLE = Path(__file__).with_name("style.css").read_text()
@@ -189,6 +189,7 @@ addEventListener("pageshow", () => {{ button.textContent = "Search"; pages?.rese
 </script>
 <script>
 {KOBO_SCRIPT}</script>
+<script>{VISIT_SCRIPT}</script>
 </body>
 </html>
 """
@@ -233,7 +234,6 @@ class Handler(BaseHTTPRequestHandler):
         if wanted not in FORMATS:
             wanted = None
         if url.path == "/":
-            self.server.visits.page_opened(visitor_address(self))
             query = " ".join(values.get("q", "")[:MAX_QUERY].split())
             size = read_number(values.get("size"))
             size = size if size in PAGE_SIZES else PAGE_SIZES[0]
@@ -248,6 +248,14 @@ class Handler(BaseHTTPRequestHandler):
             self.reply(200, "application/json", json.dumps({
                 "version": VERSION, "visits": self.server.visits.count,
             }))
+        else:
+            self.reply(404, "text/plain; charset=utf-8", "Not found\n")
+
+    def do_POST(self):
+        if self.path == "/visit":
+            self.server.visits.add()
+            self.send_response(204)
+            self.end_headers()
         else:
             self.reply(404, "text/plain; charset=utf-8", "Not found\n")
 
