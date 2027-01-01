@@ -14,6 +14,7 @@ from urllib.parse import parse_qs, urlencode, urlsplit
 
 from catalog import Catalog, start_refreshing
 from sources import FORMATS, Gutenberg, InternetArchive, Wikisource, fetch, open_url, search_all, words_of
+from visits import Visits, visitor_address
 
 VERSION_FILE = Path(__file__).with_name("VERSION")
 STYLE = Path(__file__).with_name("style.css").read_text()
@@ -203,6 +204,7 @@ class Server(ThreadingHTTPServer):
         super().__init__(address, Handler)
         self.sources = sources
         self.archive = archive
+        self.visits = Visits()
         self.cache = {}
         self.lock = threading.Lock()
 
@@ -231,6 +233,7 @@ class Handler(BaseHTTPRequestHandler):
         if wanted not in FORMATS:
             wanted = None
         if url.path == "/":
+            self.server.visits.page_opened(visitor_address(self))
             query = " ".join(values.get("q", "")[:MAX_QUERY].split())
             size = read_number(values.get("size"))
             size = size if size in PAGE_SIZES else PAGE_SIZES[0]
@@ -242,7 +245,9 @@ class Handler(BaseHTTPRequestHandler):
         elif url.path == "/file":
             self.pass_on(values.get("source"), values.get("id", ""), wanted)
         elif url.path == "/health":
-            self.reply(200, "application/json", json.dumps({"version": VERSION}))
+            self.reply(200, "application/json", json.dumps({
+                "version": VERSION, "visits": self.server.visits.count,
+            }))
         else:
             self.reply(404, "text/plain; charset=utf-8", "Not found\n")
 
@@ -296,6 +301,11 @@ class Handler(BaseHTTPRequestHandler):
                     self.wfile.write(b"0\r\n\r\n")
             except Exception as error:  # The page sees that the file is incomplete.
                 self.log_error("The file broke off: %r", error)
+
+    def log_request(self, code="-", size="-"):
+        # pi-status asks for this every minute, which would fill the journal.
+        if self.path != "/health":
+            super().log_request(code, size)
 
     def reply_page(self, code, page):
         self.reply(code, "text/html; charset=utf-8", page)
