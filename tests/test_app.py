@@ -330,8 +330,10 @@ class PageTests(unittest.TestCase):
 
     def test_health_and_unknown_page(self):
         self.assertEqual(json.loads(self.get("/health")[1]), {"version": app.VERSION, "visits": 0})
-        self.get("/")
-        self.get("/")
+        self.assertIn('fetch("/visit"', self.get("/")[1])
+        address = f"http://127.0.0.1:{self.server.server_port}/visit"
+        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+        opener.open(urllib.request.Request(address, method="POST")).close()
         self.assertEqual(json.loads(self.get("/health")[1])["visits"], 1)
         self.assertEqual(self.get("/nope")[0], 404)
 

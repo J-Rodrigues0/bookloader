@@ -6,7 +6,7 @@ Searches several sites for a book and shows a download button for each file form
 python3 app.py
 ```
 
-Open http://127.0.0.1:8081. `/health` returns the version and the number of visits since the app started as JSON. [pi-status](https://github.com/J-Rodrigues0/pi-status) shows the visits in a graph. Searches from the same device within 30 minutes of each other are one visit. The address of the device is only kept in memory for that time, and nothing about the visitor is saved.
+Open http://127.0.0.1:8081. `/health` returns the version and the number of visits since the app started as JSON. [pi-status](https://github.com/J-Rodrigues0/pi-status) shows the visits in a graph. Every time the site is opened is a visit. Searching, refreshing the page and coming back to a tab that is still open are not. Nothing about the visitor is saved.
 
 | Setting | Default | Purpose |
 | --- | --- | --- |
