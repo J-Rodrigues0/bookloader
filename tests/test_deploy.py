@@ -28,7 +28,7 @@ class DeployTests(unittest.TestCase):
 
         self.source.mkdir()
         self.git("init", "-q", "-b", "main")
-        for name in ("app.py", "catalog.py", "sources.py", "style.css", "kobo.js"):
+        for name in ("app.py", "catalog.py", "sources.py", "visits.py", "style.css", "kobo.js"):
             shutil.copy(REPO / name, self.source)
         self.good = self.commit("First version")
         self.root.mkdir()

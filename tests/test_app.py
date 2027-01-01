@@ -329,7 +329,10 @@ class PageTests(unittest.TestCase):
             opened.assert_not_called()
 
     def test_health_and_unknown_page(self):
-        self.assertEqual(json.loads(self.get("/health")[1]), {"version": app.VERSION})
+        self.assertEqual(json.loads(self.get("/health")[1]), {"version": app.VERSION, "visits": 0})
+        self.get("/")
+        self.get("/")
+        self.assertEqual(json.loads(self.get("/health")[1])["visits"], 1)
         self.assertEqual(self.get("/nope")[0], 404)
 
 
